@@ -62,6 +62,12 @@ type MissingListings = {
 
 type AuthMode = "login" | "register";
 
+type InventoryGroup = {
+  targetSlug: string;
+  items: InventoryItem[];
+  quantity: number;
+};
+
 let tokenSnapshotRaw: string | null | undefined;
 let tokenSnapshotValue: Tokens | null = null;
 
@@ -122,6 +128,21 @@ function targetSlugFromInventoryItem(item: InventoryItem) {
     "_chassis_blueprint",
     "_neuroptics_blueprint",
     "_systems_blueprint",
+    "_barrel_blueprint",
+    "_receiver_blueprint",
+    "_stock_blueprint",
+    "_string_blueprint",
+    "_grip_blueprint",
+    "_blade_blueprint",
+    "_handle_blueprint",
+    "_lower_limb_blueprint",
+    "_upper_limb_blueprint",
+    "_disc_blueprint",
+    "_link_blueprint",
+    "_pouch_blueprint",
+    "_stars_blueprint",
+    "_gauntlet_blueprint",
+    "_ornament_blueprint",
     "_blueprint",
     "_barrel",
     "_receiver",
@@ -141,6 +162,63 @@ function targetSlugFromInventoryItem(item: InventoryItem) {
   ];
   const suffix = componentSuffixes.find((currentSuffix) => item.item_slug.endsWith(currentSuffix));
   return suffix ? `${item.item_slug.slice(0, -suffix.length)}_set` : item.item_slug;
+}
+
+function targetBase(slug: string) {
+  return slug.replace(/_set$/, "");
+}
+
+function isNearMatch(first: string, second: string) {
+  if (first === second) return true;
+  if (!first.includes("_prime") || !second.includes("_prime")) return false;
+  if (Math.abs(first.length - second.length) > 1) return false;
+
+  let edits = 0;
+  let firstIndex = 0;
+  let secondIndex = 0;
+
+  while (firstIndex < first.length && secondIndex < second.length) {
+    if (first[firstIndex] === second[secondIndex]) {
+      firstIndex += 1;
+      secondIndex += 1;
+      continue;
+    }
+
+    edits += 1;
+    if (edits > 1) return false;
+
+    if (first.length > second.length) {
+      firstIndex += 1;
+    } else if (second.length > first.length) {
+      secondIndex += 1;
+    } else {
+      firstIndex += 1;
+      secondIndex += 1;
+    }
+  }
+
+  return edits + (first.length - firstIndex) + (second.length - secondIndex) <= 1;
+}
+
+function groupInventoryItems(items: InventoryItem[]) {
+  const groups = new Map<string, InventoryGroup>();
+  for (const item of items) {
+    const targetSlug = targetSlugFromInventoryItem(item);
+    const matchingKey = Array.from(groups.keys()).find((groupTargetSlug) => isNearMatch(targetBase(groupTargetSlug), targetBase(targetSlug)));
+    const existingGroup = matchingKey ? groups.get(matchingKey) : undefined;
+    if (existingGroup) {
+      if (targetSlug.length > existingGroup.targetSlug.length && matchingKey) {
+        groups.delete(matchingKey);
+        existingGroup.targetSlug = targetSlug;
+        groups.set(targetSlug, existingGroup);
+      }
+      existingGroup.items.push(item);
+      existingGroup.quantity += item.quantity;
+    } else {
+      groups.set(targetSlug, { targetSlug, items: [item], quantity: item.quantity });
+    }
+  }
+  return Array.from(groups.values()).sort((first, second) => first.targetSlug.localeCompare(second.targetSlug));
 }
 
 export default function Home() {
@@ -301,10 +379,10 @@ export default function Home() {
     }
   }
 
-  async function fetchItemListings(item: InventoryItem) {
-    setActiveItemAction(item.id);
+  async function fetchTargetListings(targetSlug: string) {
+    setActiveItemAction(targetSlug);
     try {
-      await fetchListings(targetSlugFromInventoryItem(item));
+      await fetchListings(targetSlug);
     } finally {
       setActiveItemAction(null);
     }
@@ -331,6 +409,8 @@ export default function Home() {
     setNewItemName(value);
     if (!slugEdited) setNewItemSlug(slugify(value));
   }
+
+  const inventoryGroups = groupInventoryItems(items);
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_12%_0%,#22d3ee33,transparent_28%),radial-gradient(circle_at_82%_18%,#8b5cf633,transparent_24%),linear-gradient(135deg,#07111f,#0d1325_48%,#1b1230)] px-4 py-6 text-slate-100 sm:px-8">
@@ -428,33 +508,44 @@ export default function Home() {
                 <Card className="bg-white/[0.08]">
                   <CardHeader>
                     <CardTitle className="text-2xl">Inventory Dashboard</CardTitle>
-                    <CardDescription>{items.length === 0 ? "No owned parts yet." : "Your tracked parts. Remove duplicates or old entries from here."}</CardDescription>
+                    <CardDescription>{items.length === 0 ? "No owned parts yet." : `${items.length} tracked parts grouped into ${inventoryGroups.length} target sets.`}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
-                      {items.map((item) => {
-                        const targetSlug = targetSlugFromInventoryItem(item);
+                      {inventoryGroups.map((group) => {
                         return (
-                          <article key={item.id} className="group min-w-0 rounded-2xl border border-white/10 bg-slate-950/50 p-4 transition hover:border-cyan-300/40 hover:bg-slate-900/80">
+                          <article key={group.targetSlug} className="group min-w-0 rounded-2xl border border-white/10 bg-slate-950/50 p-4 transition hover:border-cyan-300/40 hover:bg-slate-900/80">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="break-words font-bold text-white">{item.item_name}</p>
-                                <p className="mt-1 break-all text-xs text-slate-400">{item.item_slug}</p>
-                                {targetSlug !== item.item_slug && <p className="mt-1 break-all text-xs text-cyan-200">Target: {targetSlug}</p>}
+                                <p className="break-words text-lg font-black text-white">{titleFromSlug(group.targetSlug)}</p>
+                                <p className="mt-1 break-all text-xs text-cyan-200">{group.targetSlug}</p>
+                                <p className="mt-2 text-xs text-slate-400">{group.items.length} component{group.items.length === 1 ? "" : "s"} tracked</p>
                               </div>
-                              <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => deleteInventoryItem(item)} disabled={deletingItemId === item.id} aria-label={`Delete ${item.item_name}`}>
-                                <Trash2 className="h-4 w-4 text-rose-200" />
-                              </Button>
                             </div>
+
+                            <div className="mt-4 max-h-36 space-y-2 overflow-y-auto pr-1">
+                              {group.items.map((item) => (
+                                <div key={item.id} className="flex items-start justify-between gap-3 rounded-xl bg-white/8 px-3 py-2">
+                                  <div className="min-w-0">
+                                    <p className="break-words text-sm font-semibold text-slate-100">{item.item_name}</p>
+                                    <p className="mt-0.5 break-all text-xs text-slate-500">{item.item_slug}</p>
+                                  </div>
+                                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => deleteInventoryItem(item)} disabled={deletingItemId === item.id} aria-label={`Delete ${item.item_name}`}>
+                                    <Trash2 className="h-4 w-4 text-rose-200" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+
                             <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                              <Button type="button" size="sm" className="min-w-0 bg-amber-300 hover:bg-amber-200" onClick={() => runAnalysis(targetSlug)}>
+                              <Button type="button" size="sm" className="min-w-0 bg-amber-300 hover:bg-amber-200" onClick={() => runAnalysis(group.targetSlug)}>
                                 Analyze
                               </Button>
-                              <Button type="button" size="sm" className="min-w-0 bg-emerald-300 hover:bg-emerald-200" onClick={() => fetchItemListings(item)} disabled={activeItemAction === item.id}>
-                                {activeItemAction === item.id ? "Loading" : "Listings"}
+                              <Button type="button" size="sm" className="min-w-0 bg-emerald-300 hover:bg-emerald-200" onClick={() => fetchTargetListings(group.targetSlug)} disabled={activeItemAction === group.targetSlug}>
+                                {activeItemAction === group.targetSlug ? "Loading" : "Listings"}
                               </Button>
                             </div>
-                            <p className="mt-3 text-sm font-semibold text-cyan-200">Qty {item.quantity}</p>
+                            <p className="mt-3 text-sm font-semibold text-cyan-200">Total qty {group.quantity}</p>
                           </article>
                         );
                       })}
