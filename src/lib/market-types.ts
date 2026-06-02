@@ -5,6 +5,17 @@ export type Tokens = {
   expires_at: string;
 };
 
+export function isTokens(value: unknown): value is Tokens {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<Tokens>;
+  return (
+    typeof candidate.access_token === "string" &&
+    typeof candidate.refresh_token === "string" &&
+    typeof candidate.token_type === "string" &&
+    typeof candidate.expires_at === "string"
+  );
+}
+
 export type InventoryItem = {
   id: string;
   item_id?: string;

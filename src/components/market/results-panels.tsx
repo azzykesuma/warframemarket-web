@@ -10,7 +10,7 @@ export function ResultsPanels({ analysis, listings, onCopyWhisper }: { analysis:
   return (
     <>
       {analysis && (
-        <Card id="results" className="scroll-mt-6 bg-white/[0.08]">
+        <Card id="results" className="scroll-mt-6 bg-white/8">
           <CardHeader>
             <CardTitle className="text-2xl">Missing Parts</CardTitle>
             <CardDescription>Analysis for {analysis.item_slug}</CardDescription>
@@ -23,7 +23,7 @@ export function ResultsPanels({ analysis, listings, onCopyWhisper }: { analysis:
       )}
 
       {listings && (
-        <Card id={analysis ? undefined : "results"} className="scroll-mt-6 bg-white/[0.08]">
+        <Card id={analysis ? undefined : "results"} className="scroll-mt-6 bg-white/8">
           <CardHeader>
             <CardTitle className="text-2xl">Market Listings</CardTitle>
             <CardDescription>Top returned sell orders for missing components.</CardDescription>
@@ -44,7 +44,7 @@ export function ResultsPanels({ analysis, listings, onCopyWhisper }: { analysis:
                         </div>
                         <span className="font-bold text-amber-200">{order.price}p</span>
                       </div>
-                      <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-2 font-mono text-xs text-slate-300">{whisperText(slug, order)}</div>
+                      <div className="mt-3 break-words rounded-lg border border-white/10 bg-black/20 p-2 font-mono text-xs text-slate-300">{whisperText(slug, order)}</div>
                       <Button type="button" variant="outline" size="sm" className="mt-3 w-full" onClick={() => onCopyWhisper(slug, order)} disabled={!order.user?.ingame_name}>
                         <Copy className="h-4 w-4" /> Copy whisper
                       </Button>
@@ -66,8 +66,8 @@ function PartList({ title, parts, tone }: { title: string; parts: string[]; tone
       <h3 className={cn("font-bold", tone)}>{title}</h3>
       <ul className="mt-3 space-y-2 text-sm text-slate-300">
         {parts.length === 0 && <li>None</li>}
-        {parts.map((part) => (
-          <li key={part} className="rounded-xl bg-white/10 px-3 py-2">{part}</li>
+        {parts.map((part, index) => (
+          <li key={`${part}-${index}`} className="rounded-xl bg-white/10 px-3 py-2">{part}</li>
         ))}
       </ul>
     </div>

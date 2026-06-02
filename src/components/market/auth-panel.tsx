@@ -43,11 +43,11 @@ export function AuthPanel({
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="auth-email">Email or username</Label>
-            <Input id="auth-email" value={email} onChange={(event) => onEmailChange(event.target.value)} autoComplete="username" />
+            <Input id="auth-email" value={email} onChange={(event) => onEmailChange(event.target.value)} autoComplete="username" required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="auth-password">Password</Label>
-            <Input id="auth-password" value={password} onChange={(event) => onPasswordChange(event.target.value)} type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} />
+            <Input id="auth-password" value={password} onChange={(event) => onPasswordChange(event.target.value)} type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} required />
           </div>
           <Button className="w-full" type="submit" disabled={isSubmitting}>{isSubmitting ? (authMode === "register" ? "Creating account..." : "Logging in...") : authMode === "register" ? "Create account" : "Login"}</Button>
         </form>

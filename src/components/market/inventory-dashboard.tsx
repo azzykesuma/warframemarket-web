@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { groupInventoryItems, inventoryCategories, titleFromSlug } from "@/lib/inventory";
+import { groupInventoryItems, inventoryCategories, slugify, titleFromSlug } from "@/lib/inventory";
 import type { InventoryCategory, InventoryItem } from "@/lib/market-types";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,8 @@ export function InventoryControls({
   onAnalyze: (targetSlug?: string) => void;
   onFetchListings: (targetSlug?: string) => void;
 }) {
+  const normalizedTargetSlug = slugify(itemSlug);
+
   return (
     <aside className="space-y-6">
       <Card>
@@ -72,10 +74,10 @@ export function InventoryControls({
             <Input id="target-slug" value={itemSlug} onChange={(event) => onItemSlugChange(event.target.value)} placeholder="acceltra_prime_set" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <Button type="button" onClick={() => onAnalyze()} className="bg-amber-300 hover:bg-amber-200" disabled={analyzingTargetSlug === itemSlug}>
-              <Search className="h-4 w-4" /> {analyzingTargetSlug === itemSlug ? "Analyzing..." : "Analyze"}
+            <Button type="button" onClick={() => onAnalyze()} className="bg-amber-300 hover:bg-amber-200" disabled={!normalizedTargetSlug || analyzingTargetSlug === normalizedTargetSlug}>
+              <Search className="h-4 w-4" /> {analyzingTargetSlug === normalizedTargetSlug ? "Analyzing..." : "Analyze"}
             </Button>
-            <Button type="button" onClick={() => onFetchListings()} className="bg-emerald-300 hover:bg-emerald-200" disabled={listingTargetSlug === itemSlug}>{listingTargetSlug === itemSlug ? "Fetching..." : "Fetch listings"}</Button>
+            <Button type="button" onClick={() => onFetchListings()} className="bg-emerald-300 hover:bg-emerald-200" disabled={!normalizedTargetSlug || listingTargetSlug === normalizedTargetSlug}>{listingTargetSlug === normalizedTargetSlug ? "Fetching..." : "Fetch listings"}</Button>
           </div>
         </CardContent>
       </Card>
@@ -129,7 +131,7 @@ export function InventoryDashboard({
   );
 
   return (
-    <Card className="bg-white/[0.08]">
+    <Card className="bg-white/8">
       <CardHeader>
         <CardTitle className="text-2xl">Inventory Dashboard</CardTitle>
         <CardDescription>{isInventoryLoading ? "Loading your tracked parts..." : items.length === 0 ? "No owned parts yet." : `${items.length} tracked parts grouped into ${inventoryGroups.length} target sets.`}</CardDescription>
@@ -151,12 +153,12 @@ export function InventoryDashboard({
         </div>
         {isInventoryLoading && <p className="rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-sm text-slate-300">Fetching inventory...</p>}
         {!isInventoryLoading && visibleInventoryGroups.length === 0 && <p className="rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-sm text-slate-300">{normalizedSearchQuery ? `No ${activeCategory} items match "${searchQuery}".` : `No ${activeCategory} items tracked yet.`}</p>}
-        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+        <div className="grid min-w-0 gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
           {visibleInventoryGroups.map((group) => (
             <article key={group.targetSlug} className="group min-w-0 rounded-2xl border border-white/10 bg-slate-950/50 p-4 transition hover:border-cyan-300/40 hover:bg-slate-900/80">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-words text-lg font-black text-white">{titleFromSlug(group.targetSlug)}</p>
+                  <p className="wrap-break-word text-lg font-black text-white">{titleFromSlug(group.targetSlug)}</p>
                   <p className="mt-1 break-all text-xs text-cyan-200">{group.targetSlug}</p>
                   <p className="mt-2 text-xs text-slate-400">{group.trackedComponents}/{group.expectedComponents} components tracked</p>
                   <p className="mt-1 text-xs text-amber-200">{group.missingComponents} missing</p>
@@ -166,7 +168,7 @@ export function InventoryDashboard({
                 {group.items.map((item) => (
                   <div key={item.id} className="flex items-start justify-between gap-3 rounded-xl bg-white/8 px-3 py-2">
                     <div className="min-w-0">
-                      <p className="break-words text-sm font-semibold text-slate-100">{item.item_name}</p>
+                      <p className="wrap-break-word text-sm font-semibold text-slate-100">{item.item_name}</p>
                       <p className="mt-0.5 break-all text-xs text-slate-500">{item.item_slug}</p>
                     </div>
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => onDeleteItem(item)} disabled={deletingItemId === item.id} aria-label={`Delete ${item.item_name}`}>

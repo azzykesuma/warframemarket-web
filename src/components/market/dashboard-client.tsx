@@ -43,10 +43,10 @@ export function DashboardClient() {
   const items = inventoryQuery.data?.items ?? [];
 
   const authMutation = useMutation({
-    mutationFn: () => submitAuth(authMode, email, password),
-    onSuccess: (newTokens) => {
+    mutationFn: ({ mode, email, password }: { mode: AuthMode; email: string; password: string }) => submitAuth(mode, email, password),
+    onSuccess: (newTokens, variables) => {
       setStoredTokens(newTokens);
-      setMessage(`${authMode === "register" ? "Registered" : "Logged in"} as ${email}`);
+      setMessage(`${variables.mode === "register" ? "Registered" : "Logged in"} as ${variables.email}`);
     },
     onError: (error) => setMessage(error instanceof Error ? error.message : "auth failed"),
   });
@@ -135,13 +135,19 @@ export function DashboardClient() {
 
   function submitAuthForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    authMutation.mutate();
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setMessage("Enter email and password");
+      return;
+    }
+    setEmail(trimmedEmail);
+    authMutation.mutate({ mode: authMode, email: trimmedEmail, password });
   }
 
   function addInventory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const itemName = newItemName.trim();
-    const itemSlugValue = newItemSlug.trim() || slugify(itemName);
+    const itemSlugValue = slugify(newItemSlug.trim() ? newItemSlug : itemName);
     if (!itemName || !itemSlugValue) {
       setMessage("Add an item name first");
       return;
@@ -149,11 +155,33 @@ export function DashboardClient() {
     addMutation.mutate({ item_name: itemName, item_slug: itemSlugValue, quantity: 1 });
   }
 
+  function analyzeTarget(targetSlug = itemSlug) {
+    const normalizedTargetSlug = slugify(targetSlug);
+    if (!normalizedTargetSlug) {
+      setMessage("Enter a target item slug");
+      return;
+    }
+    analysisMutation.mutate(normalizedTargetSlug);
+  }
+
+  function fetchListingsForTarget(targetSlug = itemSlug) {
+    const normalizedTargetSlug = slugify(targetSlug);
+    if (!normalizedTargetSlug) {
+      setMessage("Enter a target item slug");
+      return;
+    }
+    listingsMutation.mutate(normalizedTargetSlug);
+  }
+
   async function copyWhisper(slug: string, order: Order) {
     const { whisperText } = await import("@/lib/inventory");
     const text = whisperText(slug, order);
-    await navigator.clipboard.writeText(text);
-    setMessage(`Copied whisper for ${order.user?.ingame_name ?? "seller"}`);
+    try {
+      await navigator.clipboard.writeText(text);
+      setMessage(`Copied whisper for ${order.user?.ingame_name ?? "seller"}`);
+    } catch {
+      setMessage("Unable to copy whisper to clipboard");
+    }
   }
 
   const inventoryLoading = inventoryQuery.isPending || inventoryQuery.isFetching;
@@ -193,14 +221,14 @@ export function DashboardClient() {
           </motion.section>
         ) : (
           <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
-            <InventoryControls itemSlug={itemSlug} newItemName={newItemName} newItemSlug={newItemSlug} isAddingItem={addMutation.isPending} isInventoryLoading={inventoryLoading} analyzingTargetSlug={analyzingTargetSlug} listingTargetSlug={listingTargetSlug} onItemSlugChange={setItemSlug} onNewItemNameChange={updateNewItemName} onNewItemSlugChange={updateNewItemSlug} onAddInventory={addInventory} onAnalyze={(targetSlug = itemSlug) => analysisMutation.mutate(targetSlug)} onFetchListings={(targetSlug = itemSlug) => listingsMutation.mutate(targetSlug)} />
+            <InventoryControls itemSlug={itemSlug} newItemName={newItemName} newItemSlug={newItemSlug} isAddingItem={addMutation.isPending} isInventoryLoading={inventoryLoading} analyzingTargetSlug={analyzingTargetSlug} listingTargetSlug={listingTargetSlug} onItemSlugChange={setItemSlug} onNewItemNameChange={updateNewItemName} onNewItemSlugChange={updateNewItemSlug} onAddInventory={addInventory} onAnalyze={analyzeTarget} onFetchListings={fetchListingsForTarget} />
             <section className="min-w-0 space-y-6">
               <div className="grid gap-4 md:grid-cols-3">
                 <Metric label="Owned items" value={items.length.toString()} />
                 <Metric label="Missing parts" value={(analysis?.missing_count ?? 0).toString()} />
                 <Metric label="Status" value={inventoryLoading ? "Loading" : "Authed"} />
               </div>
-              <InventoryDashboard items={items} activeCategory={activeInventoryCategory} isInventoryLoading={inventoryLoading} deletingItemId={deletingItemId} analyzingTargetSlug={analyzingTargetSlug} listingTargetSlug={listingTargetSlug} onCategoryChange={setActiveInventoryCategory} onDeleteItem={(item) => deleteMutation.mutate(item)} onAnalyze={(targetSlug) => analysisMutation.mutate(targetSlug)} onFetchListings={(targetSlug) => listingsMutation.mutate(targetSlug)} />
+              <InventoryDashboard items={items} activeCategory={activeInventoryCategory} isInventoryLoading={inventoryLoading} deletingItemId={deletingItemId} analyzingTargetSlug={analyzingTargetSlug} listingTargetSlug={listingTargetSlug} onCategoryChange={setActiveInventoryCategory} onDeleteItem={(item) => deleteMutation.mutate(item)} onAnalyze={analyzeTarget} onFetchListings={fetchListingsForTarget} />
               <ResultsPanels analysis={analysis} listings={listings} onCopyWhisper={copyWhisper} />
             </section>
           </motion.section>
